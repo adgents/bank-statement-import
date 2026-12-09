@@ -2,7 +2,7 @@
 # Copyright 2022 Therp BV <https://therp.nl>.
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest import mock
 
 from odoo import fields
@@ -13,6 +13,10 @@ _logger = logging.getLogger(__name__)
 
 _module_ns = "odoo.addons.account_statement_import_online_ponto"
 _interface_class = _module_ns + ".models.ponto_interface" + ".PontoInterface"
+
+
+def _dt(*args):
+    return datetime(*args, tzinfo=timezone.utc).replace(tzinfo=None)
 
 
 # Transactions should be ordered by descending executionDate.
@@ -195,7 +199,7 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
 
         self.bank_account = self.ResPartnerBank.create(
             {
-                "acc_number": "FR0214508000302245362775K46",
+                "account_number": "FR0214508000302245362775K46",
                 "partner_id": self.env.user.company_id.partner_id.id,
             }
         )
@@ -226,7 +230,7 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
                 "username": "test_user",
                 "password": "very_secret",
                 "access_token": "abcd1234",
-                "token_expiration": datetime(2099, 12, 31, 23, 59, 59),
+                "token_expiration": _dt(2099, 12, 31, 23, 59, 59),
             },
         )
         self.mock_set_access_account = lambda: mock.patch(
@@ -253,11 +257,11 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
 
     def test_balance_start(self):
         """Test wether end balance of last statement, taken as start balance of new."""
-        statement_date = datetime(2019, 11, 1)
+        statement_date = _dt(2019, 11, 1)
         data = self._get_statement_line_data(statement_date)
         self.provider.statement_creation_mode = "daily"
         self.provider._create_or_update_statement(
-            data, statement_date, datetime(2019, 11, 2)
+            data, statement_date, _dt(2019, 11, 2)
         )
         with (
             self.mock_login(),
@@ -265,8 +269,8 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
             self.mock_get_transactions(),
         ):  # noqa: B950
             vals = {
-                "date_since": datetime(2019, 11, 4),
-                "date_until": datetime(2019, 11, 5),
+                "date_since": _dt(2019, 11, 4),
+                "date_until": _dt(2019, 11, 5),
             }
             wizard = self.AccountStatementPull.with_context(
                 active_model=self.provider._name,
@@ -316,7 +320,7 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
             self.provider.ponto_date_field = "execution_date"
             # Expect statements for october and november.
             statements = self._get_statements_from_wizard(
-                expected_statement_count=2, date_since=datetime(2019, 9, 25)
+                expected_statement_count=2, date_since=_dt(2019, 9, 25)
             )
             self._check_line_count(statements[0].line_ids, expected_count=1)  # october
             self._check_line_count(statements[1].line_ids, expected_count=2)  # november
@@ -335,8 +339,8 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
         ):  # noqa: B950
             # Scheduled should get all transaction, ignoring date_until.
             self.provider.ponto_last_identifier = False
-            date_since = datetime(2019, 11, 3)
-            date_until = datetime(2019, 11, 18)
+            date_since = _dt(2019, 11, 3)
+            date_until = _dt(2019, 11, 18)
             self.provider.with_context(scheduled=True)._pull(date_since, date_until)
             statements = self._get_statements_from_journal(expected_count=2)
             self._check_line_count(statements[0].line_ids, expected_count=3)
@@ -355,8 +359,8 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
         ):  # noqa: B950
             # Scheduled should get all transactions after last identifier.
             self.provider.ponto_last_identifier = "9ac50483-16dc-4a82-aa60-df56077405cd"
-            date_since = datetime(2019, 11, 3)
-            date_until = datetime(2019, 11, 18)
+            date_since = _dt(2019, 11, 3)
+            date_until = _dt(2019, 11, 18)
             self.provider.with_context(scheduled=True)._pull(date_since, date_until)
             # First two transactions for statement 0 should have been ignored.
             statements = self._get_statements_from_journal(expected_count=2)
@@ -370,10 +374,10 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
 
     def _get_statements_from_wizard(self, expected_statement_count=1, date_since=None):
         """Run wizard to pull data and return statement."""
-        date_since = date_since if date_since else datetime(2019, 11, 3)
+        date_since = date_since if date_since else _dt(2019, 11, 3)
         vals = {
             "date_since": date_since,
-            "date_until": datetime(2019, 11, 18),
+            "date_until": _dt(2019, 11, 18),
         }
         wizard = self.AccountStatementPull.with_context(
             active_model=self.provider._name,
@@ -436,11 +440,11 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
 
     def test_wizard_action_debug(self):
         """Debug data is returned properly."""
-        statement_date = datetime(2019, 11, 1)
+        statement_date = _dt(2019, 11, 1)
         data = self._get_statement_line_data(statement_date)
         self.provider.statement_creation_mode = "daily"
         self.provider._create_or_update_statement(
-            data, statement_date, datetime(2019, 11, 2)
+            data, statement_date, _dt(2019, 11, 2)
         )
         with (
             self.mock_login(),
@@ -448,8 +452,8 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
             self.mock_get_transactions(),
         ):  # noqa: B950
             vals = {
-                "date_since": datetime(2019, 11, 4),
-                "date_until": datetime(2019, 11, 5),
+                "date_since": _dt(2019, 11, 4),
+                "date_until": _dt(2019, 11, 5),
             }
             wizard = self.AccountStatementPull.with_context(
                 active_model=self.provider._name,
@@ -463,4 +467,4 @@ class TestAccountStatementImportOnlinePonto(common.TransactionCase):
         """Test that UserError is raised if journal has no bank account."""
         self.journal.bank_account_id = False
         with self.assertRaises(UserError), self.mock_login():
-            self.provider._pull(datetime(2019, 11, 3), datetime(2019, 11, 18))
+            self.provider._pull(_dt(2019, 11, 3), _dt(2019, 11, 18))
