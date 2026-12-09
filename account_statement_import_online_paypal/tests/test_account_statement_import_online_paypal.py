@@ -3,7 +3,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from unittest import mock
 from urllib.error import HTTPError
@@ -21,6 +21,10 @@ _provider_class = (
     + ".models.online_bank_statement_provider_paypal"
     + ".OnlineBankStatementProviderPayPal"
 )
+
+
+def _dt(*args):
+    return datetime(*args, tzinfo=timezone.utc).replace(tzinfo=None)
 
 
 class FakeHTTPError(HTTPError):
@@ -51,12 +55,14 @@ class UrlopenRetValMock:
 
 
 class TestAccountBankAccountStatementImportOnlinePayPal(BaseCommon):
+    _test_user_groups = None
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.now = fields.Datetime.now()
         cls.now_isoformat = cls.now.isoformat() + "+0000"
-        cls.today = datetime(cls.now.year, cls.now.month, cls.now.day)
+        cls.today = _dt(cls.now.year, cls.now.month, cls.now.day)
         cls.today_isoformat = cls.today.isoformat() + "+0000"
         cls.today_timestamp = str(int(cls.today.timestamp()))
         cls.yesterday = cls.today - relativedelta(days=1)
@@ -905,7 +911,7 @@ class TestAccountBankAccountStatementImportOnlinePayPal(BaseCommon):
         # None -> None
         self.assertIsNone(provider._paypal_format_datetime(None))
         # Drops microseconds + Z format
-        dt = datetime(2026, 1, 15, 11, 28, 27, 749445)  # naive UTC
+        dt = _dt(2026, 1, 15, 11, 28, 27, 749445)  # naive UTC
         self.assertEqual(
             provider._paypal_format_datetime(dt),
             "2026-01-15T11:28:27Z",

@@ -6,13 +6,12 @@ import itertools
 import json
 import urllib.request
 from base64 import b64encode
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 
 import dateutil.parser
-import pytz
 from dateutil.relativedelta import relativedelta
 
 from odoo import api, models
@@ -212,11 +211,12 @@ class OnlineBankStatementProviderPayPal(models.Model):
         currency = (self.currency_id or self.company_id.currency_id).name
 
         if date_since.tzinfo:
-            date_since = date_since.astimezone(pytz.utc).replace(tzinfo=None)
+            date_since = date_since.astimezone(timezone.utc).replace(tzinfo=None)
         if date_until.tzinfo:
-            date_until = date_until.astimezone(pytz.utc).replace(tzinfo=None)
+            date_until = date_until.astimezone(timezone.utc).replace(tzinfo=None)
 
-        if date_since < datetime.utcnow() - relativedelta(years=3):
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        if date_since < now - relativedelta(years=3):
             raise UserError(
                 self.env._(
                     "PayPal allows retrieving transactions only up to 3 years in "
@@ -241,7 +241,7 @@ class OnlineBankStatementProviderPayPal(models.Model):
         )
         lines = list(
             itertools.chain.from_iterable(
-                map(lambda x: self._paypal_transaction_to_lines(x), transactions)
+                self._paypal_transaction_to_lines(x) for x in transactions
             )
         )
 
@@ -287,7 +287,7 @@ class OnlineBankStatementProviderPayPal(models.Model):
     def _paypal_preparse_transaction(self, transaction):
         date = (
             dateutil.parser.parse(self._paypal_get_transaction_date(transaction))
-            .astimezone(pytz.utc)
+            .astimezone(timezone.utc)
             .replace(tzinfo=None)
         )
         transaction["transaction_info"]["transaction_updated_date"] = date
@@ -434,18 +434,19 @@ class OnlineBankStatementProviderPayPal(models.Model):
                 url = f"{base}/v1/reporting/transactions?{urlencode(params)}"
 
                 # NOTE: Workaround for INVALID_REQUEST (see ROADMAP.rst)
+                now = datetime.now(timezone.utc).replace(tzinfo=None)
                 invalid_data_workaround = self.env.context.get(
                     "test_account_statement_import_online_paypal_monday",
                     interval_start.weekday() == 0
-                    and (datetime.utcnow() - interval_start).total_seconds() < 28800,
+                    and (now - interval_start).total_seconds() < 28800,
                 )
                 data = self.with_context(
                     invalid_data_workaround=invalid_data_workaround,
                 )._paypal_retrieve(url, token)
                 transaction_details = data.get("transaction_details") or []
-                interval_transactions = map(
-                    lambda transaction: self._paypal_preparse_transaction(transaction),
-                    transaction_details,
+                interval_transactions = (
+                    self._paypal_preparse_transaction(transaction)
+                    for transaction in transaction_details
                 )
                 transactions += list(
                     filter(
