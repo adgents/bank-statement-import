@@ -1,0 +1,1 @@
+odoo-addon-account_statement_import_online @ git+https://github.com/OCA/bank-statement-import.git@refs/pull/1077/head#subdirectory=account_statement_import_online
