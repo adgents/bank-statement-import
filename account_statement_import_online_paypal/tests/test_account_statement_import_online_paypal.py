@@ -140,14 +140,16 @@ class TestAccountBankAccountStatementImportOnlinePayPal(BaseCommon):
 }""",
             parse_float=Decimal,
         )
-        with mock.patch(
-            _provider_class + "._paypal_retrieve",
-            return_value=mocked_response,
-        ):
-            with self.assertRaisesRegex(
+        with (
+            mock.patch(
+                _provider_class + "._paypal_retrieve",
+                return_value=mocked_response,
+            ),
+            self.assertRaisesRegex(
                 UserError, "PayPal App features are configured incorrectly!"
-            ):
-                provider._paypal_get_token()
+            ),
+        ):
+            provider._paypal_get_token()
 
     def test_bad_token_type(self):
         journal = self.AccountJournal.create(
@@ -173,12 +175,14 @@ class TestAccountBankAccountStatementImportOnlinePayPal(BaseCommon):
 }""",
             parse_float=Decimal,
         )
-        with mock.patch(
-            _provider_class + "._paypal_retrieve",
-            return_value=mocked_response,
+        with (
+            mock.patch(
+                _provider_class + "._paypal_retrieve",
+                return_value=mocked_response,
+            ),
+            self.assertRaisesRegex(UserError, "Invalid token type!"),
         ):
-            with self.assertRaisesRegex(UserError, "Invalid token type!"):
-                provider._paypal_get_token()
+            provider._paypal_get_token()
 
     def test_no_token(self):
         journal = self.AccountJournal.create(
@@ -203,14 +207,16 @@ class TestAccountBankAccountStatementImportOnlinePayPal(BaseCommon):
     }""",
             parse_float=Decimal,
         )
-        with mock.patch(
-            _provider_class + "._paypal_retrieve",
-            return_value=mocked_response,
-        ):
-            with self.assertRaisesRegex(
+        with (
+            mock.patch(
+                _provider_class + "._paypal_retrieve",
+                return_value=mocked_response,
+            ),
+            self.assertRaisesRegex(
                 UserError, "Failed to acquire token using Client ID and Secret!"
-            ):
-                provider._paypal_get_token()
+            ),
+        ):
+            provider._paypal_get_token()
 
     def test_no_data_on_monday(self):
         journal = self.AccountJournal.create(
@@ -296,12 +302,14 @@ class TestAccountBankAccountStatementImportOnlinePayPal(BaseCommon):
 }""",
             throw=True,
         )
-        with mock.patch(
-            _provider_class + "._paypal_urlopen",
-            return_value=mocked_response,
+        with (
+            mock.patch(
+                _provider_class + "._paypal_urlopen",
+                return_value=mocked_response,
+            ),
+            self.assertRaises(UserError),
         ):
-            with self.assertRaises(UserError):
-                provider._paypal_retrieve("https://url", "")
+            provider._paypal_retrieve("https://url", "")
 
     def test_error_handling_2(self):
         journal = self.AccountJournal.create(
@@ -323,12 +331,14 @@ class TestAccountBankAccountStatementImportOnlinePayPal(BaseCommon):
 }""",
             throw=True,
         )
-        with mock.patch(
-            _provider_class + "._paypal_urlopen",
-            return_value=mocked_response,
+        with (
+            mock.patch(
+                _provider_class + "._paypal_urlopen",
+                return_value=mocked_response,
+            ),
+            self.assertRaises(UserError),
         ):
-            with self.assertRaises(UserError):
-                provider._paypal_retrieve("https://url", "")
+            provider._paypal_retrieve("https://url", "")
 
     def test_create_empty_paypal_statements(self):
         """Test creating empty PayPal statements
@@ -422,16 +432,16 @@ class TestAccountBankAccountStatementImportOnlinePayPal(BaseCommon):
                 return_value=mocked_response,
             ),
             self.mock_token(),
-        ):
-            with self.assertRaisesRegex(
+            self.assertRaisesRegex(
                 UserError,
                 "PayPal allows retrieving transactions only up to 3 years in "
                 "the past. Please import older transactions manually.",
-            ):
-                provider._obtain_statement_data(
-                    self.now - relativedelta(years=5),
-                    self.now,
-                )
+            ),
+        ):
+            provider._obtain_statement_data(
+                self.now - relativedelta(years=5),
+                self.now,
+            )
 
     def test_pull(self):
         journal = self.AccountJournal.create(
@@ -834,14 +844,14 @@ class TestAccountBankAccountStatementImportOnlinePayPal(BaseCommon):
         )
         provider = journal.online_bank_statement_provider_id
         mocked_response = UrlopenRetValMock("<html>not a json</html>", throw=False)
-        with mock.patch(
-            _provider_class + "._paypal_urlopen",
-            return_value=mocked_response,
+        with (
+            mock.patch(
+                _provider_class + "._paypal_urlopen",
+                return_value=mocked_response,
+            ),
+            self.assertRaisesRegex(UserError, "Invalid JSON response from PayPal API"),
         ):
-            with self.assertRaisesRegex(
-                UserError, "Invalid JSON response from PayPal API"
-            ):
-                provider._paypal_retrieve("https://url", "--TOKEN--")
+            provider._paypal_retrieve("https://url", "--TOKEN--")
 
     def test_get_transactions_missing_transaction_details(self):
         """

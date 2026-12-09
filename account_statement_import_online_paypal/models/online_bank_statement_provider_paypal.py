@@ -235,11 +235,9 @@ class OnlineBankStatementProviderPayPal(models.Model):
             return [], {"balance_start": balance, "balance_end_real": balance}
 
         # Normalize transactions, sort by date, and get lines
-        transactions = list(
-            sorted(
-                transactions,
-                key=lambda transaction: self._paypal_get_transaction_date(transaction),
-            )
+        transactions = sorted(
+            transactions,
+            key=lambda transaction: self._paypal_get_transaction_date(transaction),
         )
         lines = list(
             itertools.chain.from_iterable(
@@ -451,9 +449,11 @@ class OnlineBankStatementProviderPayPal(models.Model):
                 )
                 transactions += list(
                     filter(
-                        lambda transaction: interval_start
-                        <= self._paypal_get_transaction_date(transaction)
-                        < interval_end,
+                        lambda transaction: (
+                            interval_start
+                            <= self._paypal_get_transaction_date(transaction)
+                            < interval_end
+                        ),
                         interval_transactions,
                     )
                 )
